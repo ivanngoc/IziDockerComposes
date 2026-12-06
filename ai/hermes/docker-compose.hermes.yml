@@ -1,9 +1,13 @@
 services:
   hermes:
-    image: nousresearch/hermes-agent:latest
+    image: nousresearch/hermes-agent:main-desktop
     container_name: hermes
     restart: unless-stopped
     command: gateway run
+    network_mode: bridge
+    ports:
+      - "45322:22"
+      - "9119:9119"  # webui
     env_file:
       - .env          # optional: API keys, e.g. OPENROUTER_API_KEY, TELEGRAM_BOT_TOKEN
     volumes:
