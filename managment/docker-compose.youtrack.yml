@@ -1,0 +1,15 @@
+services:
+  youtrack:
+    image: jetbrains/youtrack:2026.3.20641
+    container_name: youtrack
+    restart: always
+    stop_grace_period: 5m # Важно: дает базе данных время корректно завершить работу
+    ports:
+      - "8080:8080"
+    volumes:
+      # /data/compose/4/youtrack - при использовании portainer права на запись не были выданы,
+      # поэтому пришлось дать права на запись и только тогда youtrack смог стартовать
+      - ./youtrack/data:/opt/youtrack/data
+      - ./youtrack/conf:/opt/youtrack/conf
+      - ./youtrack/logs:/opt/youtrack/logs
+      - ./youtrack/backups:/opt/youtrack/backups
