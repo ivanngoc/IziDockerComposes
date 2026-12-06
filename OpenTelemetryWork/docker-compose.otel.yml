@@ -1,0 +1,72 @@
+name: otel-apm
+
+services:
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:latest
+    container_name: otel-collector
+    command: ["--config=/etc/otelcol-contrib/config.yaml"]
+    volumes:
+      - ./config/otel-collector.yaml:/etc/otelcol-contrib/config.yaml:ro
+    ports:
+      - "4317:4317"   # OTLP gRPC
+      - "4318:4318"   # OTLP HTTP
+      - "8888:8888"   # Collector self-metrics (Prometheus format)
+    depends_on:
+      - data-prepper
+      - prometheus
+    restart: unless-stopped
+    networks:
+      - observability
+
+  data-prepper:
+    image: opensearchproject/data-prepper:latest
+    container_name: data-prepper
+    volumes:
+      - ./config/data-prepper/pipelines.yaml:/usr/share/data-prepper/pipelines/pipelines.yaml:ro
+      - ./config/data-prepper/data-prepper-config.yaml:/usr/share/data-prepper/config/data-prepper-config.yaml:ro
+    environment:
+      # Read by pipelines.yaml via ${...} substitution
+      OPENSEARCH_HOSTS: ${OPENSEARCH_HOSTS:-https://host.docker.internal:9200}
+      OPENSEARCH_USERNAME: ${OPENSEARCH_USERNAME:-admin}
+      OPENSEARCH_PASSWORD: ${OPENSEARCH_PASSWORD:?Set OPENSEARCH_PASSWORD in .env}
+    expose:
+      - "21890"       # OTLP gRPC from the collector (internal only)
+    extra_hosts:
+      # Lets the container reach OpenSearch running on the Docker host (needed on Linux)
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+    networks:
+      - observability
+
+  prometheus:
+    image: ubuntu/prometheus:latest}
+    container_name: prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-otlp-receiver            # collector -> /api/v1/otlp
+      - --web.enable-remote-write-receiver    # data-prepper -> /api/v1/write
+    volumes:
+      - ./config/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "9090:9090"
+    restart: unless-stopped
+    networks:
+      - observability
+
+volumes:
+  prometheus-data:
+
+networks:
+  observability:
+    driver: bridge
+  # If your OpenSearch runs in another compose project, join its network instead:
+  #   1. Find it with: docker network ls
+  #   2. Replace the "observability" definition above with:
+  #        observability:
+  #          external: true
+  #          name: <that-network-name>
+  #   3. Set OPENSEARCH_HOSTS=https://<opensearch-service-name>:9200 in .env
