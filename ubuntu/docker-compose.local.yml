@@ -1,0 +1,45 @@
+# All-in-one OpenSearch observability stack — single container built by
+# otel.Dockerfile (demos removed, TLS off everywhere, creds admin/admin).
+#
+#   docker build -f otel.Dockerfile -t observability-stack:local .
+#   docker compose -f docker-compose.local.yml up -d
+services:
+  observability-stack:
+    image: observability-stack:local
+    container_name: observability-stack
+    restart: unless-stopped
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+      nofile:
+        soft: 65536
+        hard: 65536
+    ports:
+      - "9200:9200"     # OpenSearch (plain http; TLS at reverse proxy)
+      - "9600:9600"     # OpenSearch node stats
+      - "5601:5601"     # OpenSearch Dashboards
+      - "4317:4317"     # OTLP gRPC  (otel-collector)
+      - "4318:4318"     # OTLP HTTP  (otel-collector)
+      - "8888:8888"     # otel-collector self-metrics (scraped by itself)
+      - "21890:21890"   # OTLP gRPC  (data-prepper)
+      - "21892:21892"   # OTLP HTTP  (data-prepper)
+      - "9090:9090"     # Cortex (PromQL, remote-write, rules API)
+      - "9093:9093"     # Alertmanager
+      - "9114:9114"     # elasticsearch-exporter
+    volumes:
+      - os-data:/usr/share/opensearch/data
+      - cortex-data:/data
+      - am-data:/var/lib/alertmanager
+      - os-logs:/var/log/otel-stack
+    # Everything below is baked into the image; override per environment:
+    # environment:
+    #   OPENSEARCH_PASSWORD: ***
+    #   OPENSEARCH_DATASOURCE_MASTER_KEY: <key>
+    #   OPENSEARCH_INITIAL_ADMIN_PASSWORD: ***
+
+volumes:
+  os-data:
+  cortex-data:
+  am-data:
+  os-logs:
