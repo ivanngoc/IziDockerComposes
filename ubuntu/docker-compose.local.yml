@@ -16,6 +16,7 @@ services:
         soft: 65536
         hard: 65536
     ports:
+      - "2222:22"      # sshd (root, key auth only — ./authorized_keys)
       - "9200:9200"     # OpenSearch (plain http; TLS at reverse proxy)
       - "9600:9600"     # OpenSearch node stats
       - "5601:5601"     # OpenSearch Dashboards
@@ -28,6 +29,8 @@ services:
       - "9093:9093"     # Alertmanager
       - "9114:9114"     # elasticsearch-exporter
     volumes:
+      - ./authorized_keys:/root/.ssh/authorized_keys:ro
+      - ./sshd_config:/etc/ssh/sshd_config:ro
       - os-data:/usr/share/opensearch/data
       - cortex-data:/data
       - am-data:/var/lib/alertmanager

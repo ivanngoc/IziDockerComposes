@@ -62,6 +62,10 @@
 #   (OpenSearch security-http ssl off, DP sinks/collector/exporter http,
 #   OSD http). Terminate TLS at the reverse proxy in front of the VM.
 #
+# SSH: root@<container>:22 — root login, password (root/root) AND pubkey auth.
+#   Files from ./sshd_config and ./authorized_keys (baked in at build AND
+#   mounted read-only by docker-compose.local.yml → edit without rebuild).
+#
 # All settings below are env-overridable (docker run -e ...).
 # =============================================================================
 
@@ -135,6 +139,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         ca-certificates \
         curl \
+        openssh-server \
         python3 \
         python3-requests \
         python3-yaml \
@@ -170,6 +175,17 @@ COPY --from=stack-src /out/docker-compose/opensearch-dashboards/saved-queries-tr
 COPY --from=stack-src /out/docker-compose/opensearch-dashboards/saved-queries-metrics.yaml        /config/
 COPY --from=stack-src /out/docker-compose/data-prepper/otel-v1-genai-evaluation-index-template.json /config/genai-evaluation/
 COPY --from=stack-src /out/docker-compose/data-prepper/otel-v1-genai-evaluation-policy.json        /config/genai-evaluation/
+
+# --- ssh: root login, password + pubkey auth (files from build context) -----
+COPY authorized_keys /root/.ssh/authorized_keys
+COPY sshd_config     /etc/ssh/sshd_config
+RUN set -eux; \
+    mkdir -p /root/.ssh /run/sshd; \
+    chmod 700 /root/.ssh; \
+    chmod 600 /root/.ssh/authorized_keys; \
+    chmod 644 /etc/ssh/sshd_config; \
+    ssh-keygen -A; \
+    echo 'root:root' | chpasswd
 
 # --- build-time demo trim of the configs ------------------------------------
 # collector:  drop prometheus/envoy receiver (+ its demo comments) and the
@@ -357,6 +373,10 @@ sed -e "s|OPENSEARCH_HOSTS|${OS_PROTO}://${OS_HOST}:${OS_PORT}|g" \
     /etc/otel-stack/osd/opensearch_dashboards.template.yml \
     > /usr/share/opensearch-dashboards/config/opensearch_dashboards.yml
 
+# ----------------------------------------------------------------------- sshd
+mkdir -p /run/sshd
+spawn sshd /usr/sbin/sshd -D -e
+
 # ---------------------------------------------------------------- OpenSearch
 export cluster.name=observability-stack-cluster
 export node.name=observability-stack-node
@@ -442,7 +462,7 @@ done
 EOF
 RUN chmod +x /usr/local/bin/start-stack.sh
 
-EXPOSE 9200 9600 5601 4317 4318 8888 21890 21892 9090 9093 9114
+EXPOSE 22 9200 9600 5601 4317 4318 8888 21890 21892 9090 9093 9114
 
 VOLUME ["/usr/share/opensearch/data", "/data", "/var/lib/alertmanager", "/var/log/otel-stack"]
 

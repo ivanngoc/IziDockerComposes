@@ -1,0 +1,12 @@
+# sshd_config for the observability-stack container (replaces /etc/ssh/sshd_config).
+# Host keys are generated at build time (ssh-keygen -A).
+Port 22
+AddressFamily any
+PermitRootLogin yes
+PasswordAuthentication yes
+PubkeyAuthentication yes
+KbdInteractiveAuthentication no
+UsePAM no
+PrintMotd no
+AcceptEnv LANG LC_*
+Subsystem sftp /usr/lib/openssh/sftp-server
