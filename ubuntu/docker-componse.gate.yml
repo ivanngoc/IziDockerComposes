@@ -1,9 +1,0 @@
-services:
-  ubuntu:
-    image: ubuntu:26.04
-    container_name: ubuntu-gate
-    volumes:
-      - C:\ubuntu-data:/mnt/ubuntu-data
-    tty: true
-    stdin_open: true
-    command: /bin/bash
